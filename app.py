@@ -37,34 +37,38 @@ render_sidebar(NEVERGRAD_AVAILABLE)
 
 
 # ════════════════════════════════════════════════════════════════════
-# TABS
+# TABS — a four-step view by default; the switch in the sidebar shows
+# the full expert set (Prophet, EDA, correlation, refine).
 # ════════════════════════════════════════════════════════════════════
-tab1, tab2, tab_eda, tab3, tab4, tab5, tab6, tab7 = st.tabs([
-    "1 · Data Upload", "2 · Prophet Decomp", "3 · EDA",
-    "4 · Correlation & Synergy", "5 · Configuration", "6 · Run Model",
-    "7 · Results & ROI", "8 · Refine & Refit",
-])
+with st.sidebar:
+    st.divider()
+    st.toggle("Show advanced tabs", key="show_advanced",
+              help="Adds Prophet decomposition, EDA, correlation and the refine tab.")
 
-with tab1:
-    render_tab1()
+SIMPLE_TABS = [
+    ("1 · Data",    render_tab1),
+    ("2 · Setup",   render_tab4),
+    ("3 · Run",     lambda: render_tab5(NEVERGRAD_AVAILABLE)),
+    ("4 · Results", render_tab6),
+]
+ADVANCED_TABS = [
+    ("1 · Data Upload",         render_tab1),
+    ("2 · Prophet Decomp",      lambda: render_tab2(PROPHET_AVAILABLE, HOLIDAYS_AVAILABLE)),
+    ("3 · EDA",                 render_tab_eda),
+    ("4 · Correlation & Synergy", render_tab3),
+    ("5 · Configuration",       render_tab4),
+    ("6 · Run Model",           lambda: render_tab5(NEVERGRAD_AVAILABLE)),
+    ("7 · Results & ROI",       render_tab6),
+    ("8 · Refine & Refit",      render_tab7),
+]
 
-with tab2:
-    render_tab2(PROPHET_AVAILABLE, HOLIDAYS_AVAILABLE)
+if st.session_state.get("show_advanced", False):
+    active = ADVANCED_TABS
+else:
+    active = SIMPLE_TABS
+    st.caption("Four steps: load your data, set up the model, run it, then read the results. "
+               "Turn on **Show advanced tabs** in the sidebar for the expert tools.")
 
-with tab_eda:
-    render_tab_eda()
-
-with tab3:
-    render_tab3()
-
-with tab4:
-    render_tab4()
-
-with tab5:
-    render_tab5(NEVERGRAD_AVAILABLE)
-
-with tab6:
-    render_tab6()
-
-with tab7:
-    render_tab7()
+for tab, (_, render) in zip(st.tabs([label for label, _ in active]), active):
+    with tab:
+        render()
