@@ -23,6 +23,7 @@ from modules.tabs.tab4_configuration import render_tab4
 from modules.tabs.tab5_run_model import render_tab5
 from modules.tabs.tab6_results import render_tab6
 from modules.tabs.tab7_refine import render_tab7
+from modules.tabs.tab9_ei import render_tab9
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -39,10 +40,10 @@ render_sidebar(NEVERGRAD_AVAILABLE)
 # ════════════════════════════════════════════════════════════════════
 # TABS
 # ════════════════════════════════════════════════════════════════════
-tab1, tab2, tab_eda, tab3, tab4, tab5, tab6, tab7 = st.tabs([
+tab1, tab2, tab_eda, tab3, tab4, tab5, tab6, tab7, tab9 = st.tabs([
     "1 · Data Upload", "2 · Prophet Decomp", "3 · EDA",
     "4 · Correlation & Synergy", "5 · Configuration", "6 · Run Model",
-    "7 · Results & ROI", "8 · Refine & Refit",
+    "7 · Results & ROI", "8 · Refine & Refit", "9 · EI & Spend Media",
 ])
 
 with tab1:
@@ -68,3 +69,6 @@ with tab6:
 
 with tab7:
     render_tab7()
+
+with tab9:
+    render_tab9()

@@ -1045,9 +1045,9 @@ def _render_model_chooser(df, config, res, target):
     single = not res.get("joint_fit") and target == config.get("target")
     if len(ms) == 1:
         if single:
-            st.caption("🧭 More models appear here once you run them at the bottom of this "
-                       "page: Cochrane-Orcutt (residual re-estimation), EI refinement and "
-                       "spend-distributed media.")
+            st.caption("🧭 More models appear here once you run them: Cochrane-Orcutt (residual "
+                       "re-estimation) below, or EI refinement and spend-distributed media in "
+                       "Tab 9 · EI & Spend Media.")
         return "none", df, config, res
 
     def _sum(r):
@@ -1073,8 +1073,8 @@ def _render_model_chooser(df, config, res, target):
                 (("spend", "spend_flat", "spend_funnel"), "Spend-distributed media")]
     missing = [label for keys, label in families if not any(k in ms for k in keys)]
     if missing:
-        st.caption("Not run yet: " + ", ".join(missing) + " — run them in the sections at the "
-                   "bottom of this page and they will appear here.")
+        st.caption("Not run yet: " + ", ".join(missing) + " — run them below (Cochrane-Orcutt) or in "
+                   "Tab 9 · EI & Spend Media and they will appear here.")
 
     m = ms[pick]
     if pick.startswith("spend"):
@@ -1238,5 +1238,3 @@ def render_tab6():
                         pcb_key=pcb_key)
     # Sections that CREATE the extra models (they appear in the chooser above)
     _render_residual_refit_section(df, config, res, target, pcb_key)
-    from modules.tabs.ei_section import render_ei_section
-    render_ei_section(df, config, res, target, pcb_key)

@@ -1,5 +1,5 @@
 """
-Tab 6 section: EI refinement + spend-distributed media (see modules/ei_refine.py).
+Tab 9 section: EI refinement + spend-distributed media (see modules/ei_refine.py).
 """
 import numpy as np
 import pandas as pd
@@ -136,7 +136,7 @@ def render_ei_section(df, config, res, target, pcb_key=None):
                 st.session_state.residual_refit = {
                     "df": co["df"], "cfg": co["cfg"], "res": co["res"],
                     "sig": (target, sig_all[1], 0), "lag": 0}
-            st.session_state["_tab6_pick_next"] = "co" if co else next(iter(models), "none")
+            st.session_state["_tab9_pick_next"] = next(iter(models), None)
             ok = True
         except Exception as e:
             st.session_state.ei_all = None
@@ -170,21 +170,21 @@ def render_ei_section(df, config, res, target, pcb_key=None):
                                             progress=lambda m: slot.info(m))
                 out["spend"] = r["model"]; out["sweep"] = r["sweep"]; out["sens"] = r["sens"]
             st.session_state.ei_models = out
-            st.session_state["_tab6_pick_next"] = "spend" if "spend" in out else "refined"
+            st.session_state["_tab9_pick_next"] = "spend" if "spend" in out else "refined"
             ok = True
         except Exception as e:
             st.session_state.ei_models = None
             slot.error(f"Refinement failed: {e}")
             ok = False
         if ok:
-            st.rerun()          # refresh the model chooser at the top of the page
+            st.rerun()          # refresh the results below
 
     em = st.session_state.get("ei_models")
     if not em or em.get("sig") != sig:
         return
 
-    st.success("Refinement done — pick **EI refinement** or **Spend-distributed media** in the "
-               "model chooser at the top of this page to see each as a complete model.")
+    st.success("Refinement done — both results are in the **Results** section below, where you can "
+               "compare them and open either as a complete model.")
     if "spend" in em:
         with st.expander("Spend-distributed tuning details", expanded=False):
             st.markdown(f"**Target total media tuned to {em['spend'].get('chosen_pct', 0):g}% of "
@@ -194,3 +194,78 @@ def render_ei_section(df, config, res, target, pcb_key=None):
             if em.get("sens") is not None:
                 st.markdown("**Media-budget sensitivity**")
                 st.dataframe(em["sens"].round(2), use_container_width=True, hide_index=True)
+
+
+def _ei_family_models(df, config, res, target):
+    """EI-family models that were run for the current fit (same signature rule as Tab 6)."""
+    sig = (target, round(float(res.get("loglik", 0.0)), 6))
+    ms = {}
+    em = st.session_state.get("ei_models")
+    if em and em.get("sig") == sig:
+        if "refined" in em:
+            ms["refined"] = dict(
+                title="EI refinement",
+                desc="Each channel's effectiveness index pulled into its band, then refit.",
+                df=df, cfg=config, res=em["refined"]["res"],
+                lo=em["refined"]["lo"], hi=em["refined"]["hi"])
+        if "spend" in em:
+            ms["spend"] = dict(
+                title="Spend-distributed media",
+                desc="Media contribution split by share of spend — an assumption, not a finding.",
+                df=df, cfg=config, res=em["spend"]["res"],
+                lo=em["spend"]["lo"], hi=em["spend"]["hi"])
+    ea = st.session_state.get("ei_all")
+    if ea and ea.get("sig") == sig:
+        for k, v in ea["models"].items():
+            if k == "co":          # residual model belongs to Tab 6
+                continue
+            ms[k] = dict(title=v["title"], desc=v["desc"], df=df, cfg=config,
+                         res=v["res"], lo=v["lo"], hi=v["hi"])
+    return ms
+
+
+def render_ei_results(df, config, res, target):
+    """Results of both EI options: a side-by-side summary, then one full model at a time."""
+    from modules.tabs.tab6_results import render_full_results
+
+    ms = _ei_family_models(df, config, res, target)
+    st.markdown("#### Results")
+    if not ms:
+        st.caption("Run refinement and/or spend-distributed media above and the results for "
+                   "each will appear here.")
+        return
+
+    def _row(name, r):
+        return {"Model": name, "R² %": r["r2"] * 100, "MAPE %": r["mape"] * 100,
+                "Media % of KPI": E.media_pct_of_kpi(r)}
+
+    rows = [_row("Solver's own fit (no EI constraint)", res)]
+    rows += [_row(v["title"], v["res"]) for v in ms.values()]
+    st.dataframe(pd.DataFrame(rows).round(2), use_container_width=True, hide_index=True)
+
+    keys = list(ms)
+    nxt = st.session_state.pop("_tab9_pick_next", None)
+    if nxt in keys:
+        st.session_state["tab9_model_pick"] = nxt
+    elif st.session_state.get("tab9_model_pick") not in keys:
+        st.session_state["tab9_model_pick"] = keys[0]
+    pick = st.radio("Full detail for", keys, key="tab9_model_pick", horizontal=True,
+                    format_func=lambda k: ms[k]["title"])
+    m = ms[pick]
+    if pick.startswith("spend"):
+        st.warning("Spend-distributed media is an assumption imposed on the model (effect share "
+                   "≈ spend share). Say so when you present it. A lower R² than the solver's "
+                   "own fit is expected — it's the price of the constraint.")
+    if len(res["roi_df"]) >= 2:
+        tbl = E.ei_table(m["res"], m["lo"], m["hi"], base=res)
+        with st.expander("Effectiveness index (EI) by channel — this model vs the solver's own fit",
+                         expanded=True):
+            st.dataframe(tbl.style.format({
+                "Spend share %": "{:.2f}", "Effect share %": "{:.2f}", "EI": "{:.3f}",
+                "ROI": "{:.4f}", "EI (solver's own fit)": "{:.3f}"}, na_rep="–"),
+                use_container_width=True, hide_index=True)
+            st.download_button("⬇ Download EI table (CSV)", tbl.to_csv(index=False).encode(),
+                               f"ei_table_{pick}.csv", "text/csv", key=f"tab9_ei_dl_{pick}")
+    st.divider()
+    render_full_results(m["df"], m["cfg"], m["res"], target,
+                        key_prefix=f"tab9_{pick}_", pcb_key="per_channel_bounds")
